@@ -1,0 +1,31 @@
+# Local Swift builds and generated distributions
+.build/
+.swiftpm/
+DerivedData/
+dist/
+*.app/
+*.zip
+*.dmg
+*.dSYM/
+
+# User credentials, local preferences, and temporary output
+.env
+.env.*
+!.env.example
+credentials.json
+models-cache.json
+*.key
+*.pem
+*.p12
+*.mobileprovision
+*.log
+work/
+outputs/
+
+# macOS / editor state
+.DS_Store
+._*
+.idea/
+.vscode/
+*.xcuserstate
+xcuserdata/

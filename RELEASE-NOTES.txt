@@ -1,0 +1,20 @@
+PrepPilot 0.8.0
+
+Updates
+- Corrected the chat editor's native I-beam handling in shield mode using direct
+  tracking/cursor/mouse/key event overrides and a main-window event hook.
+- Typing and manual Send work while meeting listening stays active.
+- Meeting transcription is shown separately so it cannot overwrite typed drafts.
+- Auto-send handles spoken questions independently; Add to my draft lets you
+  incorporate captured speech without stopping listening.
+- Saved opacity, model dropdown, persistent local keys, and free-tier fallback
+  remain available.
+
+Validation
+56 automated protocol/state/queue checks passed. The app-local native cursor
+regression check confirmed that ChatTextView.cursorUpdate replaces an I-beam
+with the arrow. Typed text and an enabled Send button were observed while both
+shield mode and simulated listening were active in an isolated QA window.
+No real audio stream or receiving-side screen-sharing test was used for the
+mixed-input check. Cursor movement may still appear in Teams/Meet sharing;
+window exclusion remains experimental. Test your actual meeting configuration.

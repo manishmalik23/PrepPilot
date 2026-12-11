@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>PrepPilot</string>
+	<key>CFBundleDisplayName</key>
+	<string>PrepPilot</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.preppilot.desktop</string>
+	<key>CFBundleExecutable</key>
+	<string>PrepPilot</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.8.0</string>
+	<key>CFBundleVersion</key>
+	<string>11</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>PrepPilotApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PrepPilot uses your microphone only when you start Dictate to turn your speech into a message.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>PrepPilot uses Apple Speech Recognition to transcribe your dictation. Audio may be processed by Apple.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>PrepPilot captures system playback while meeting listening is on, and screenshots only when you request one.</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 Manish Malik. Licensed under MIT.</string>
+</dict>
+</plist>
