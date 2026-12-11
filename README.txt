@@ -1,4 +1,4 @@
-PrepPilot 0.8.0 — native macOS assistant
+PrepPilot 0.10.0 — native macOS assistant
 
 Requires macOS 14 or later. The included app is built for Apple Silicon.
 No backend server or package dependencies are required.
@@ -20,6 +20,16 @@ GET STARTED
    the folder is restricted to your account (0700) and the file to owner read /
    write (0600). Existing keys from old Keychain builds are not migrated or deleted.
    Enter them once in this version.
+
+PINNED ANSWERS AND NATURAL SPOKEN STYLE (0.9.0)
+Click the pin on any AI answer to keep reading it in a separate scrollable area.
+New questions still go to AI and replies continue in the background. Click the
+filled pin or Latest to jump back to the newest reply. The new reply count
+includes replies still streaming. All messages remain in session history.
+Pinning does not filter speech or change which transcripts are sent to AI.
+Settings labels the default spoken style Natural Indian English: simple wording,
+short sentences, and relaxed spoken phrasing without a forced accent, deliberate
+grammar errors, or invented experience. Coaching and Notes remain available.
 
 CURSOR CORRECTION AND MIXED TYPING/LISTENING (0.8.0)
 The chat editor now overrides its own cursor rectangles, tracking-area events,
@@ -234,3 +244,20 @@ without provider credentials. Real transcription and AI answers need your keys
 and macOS permissions. No live Teams meeting or full-screen invisibility claim
 has been verified. This is a first working development build, not a notarized
 commercial release.
+
+SPEECH IGNORE PHRASES (0.10.0)
+Settings includes an editable list (one phrase per line), an enable switch, and
+Restore predefined phrases. Click Save settings to persist changes on this Mac.
+No rebuild is needed for later edits. Empty lists remain empty.
+Only entire acknowledgement-only spoken turns are skipped before automatic AI
+sending, including combinations such as “hmm, okay, got it”. Questions like
+“Okay, why Redis?” are sent unchanged. Manual sends and captured speech with
+Auto-send off are preserved. Matching ignores case/punctuation and recognizes
+common elongated filler spellings; it does not detect vocal tone or guarantee
+every transcription variant. Add missed variants to your list.
+Defaults include hmm/mhmm/mm, um/uh/ah/er/erm, acha/achha/accha, haan/han/ji,
+ok/okay/okey, yeah/yep/yup/yes, right/alright/all right, sure/fine/cool, got it,
+gotcha, I see, understood, noted, makes sense, sounds good, fair enough, correct,
+exactly, absolutely, thanks/thank you, and no problem. Remove any phrase you want
+to send on its own. Deepgram transcription still occurs and may be billed; the
+filter prevents a subsequent AI request for skipped turns.

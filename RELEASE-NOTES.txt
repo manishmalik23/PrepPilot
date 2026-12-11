@@ -1,3 +1,19 @@
+PrepPilot 0.10.0
+
+- Persistent editable acknowledgement ignore phrases in Settings; no rebuild for later edits.
+- Conservative whole-turn matching, combinations, case/punctuation handling, common elongated fillers.
+- Manual sends, full questions, and Auto-send-off transcripts remain intact.
+- Enable switch, restore predefined list, and session skipped-turn counter.
+
+PrepPilot 0.9.0
+
+- Pin any answer to keep reading it while new questions continue to AI in the background.
+- Click the filled pin or Latest to return to the newest reply. All questions and replies remain in the conversation.
+- New reply count includes replies currently being generated.
+- Meeting transcript has a stable reading height while listening to reduce layout movement.
+- Default spoken answer style now uses relaxed, natural Indian English with simple wording. Coaching and Notes keep their separate formats.
+- No intentional grammar mistakes, forced accent, or invented personal experience.
+
 PrepPilot 0.8.0
 
 Updates

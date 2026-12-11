@@ -4,6 +4,17 @@ import SwiftUI
 @MainActor
 final class AppModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
+    @Published private(set) var pinnedAnswerID: UUID?
+    var pinnedAnswer: ChatMessage? { messages.first { $0.id == pinnedAnswerID } }
+    var answersAfterPin: Int {
+        guard let index = messages.firstIndex(where: { $0.id == pinnedAnswerID }) else { return 0 }
+        return messages.dropFirst(index + 1).filter { $0.role == "assistant" }.count
+    }
+    func toggleAnswerPin(_ id: UUID) {
+        guard messages.contains(where: { $0.id == id && $0.role == "assistant" && !$0.text.isEmpty }) else { return }
+        pinnedAnswerID = pinnedAnswerID == id ? nil : id
+    }
+    func returnToLatest() { pinnedAnswerID = nil }
     @Published var draft = ""
     @Published var attachment: Data?
     @Published var busy = false
@@ -42,13 +53,26 @@ final class AppModel: ObservableObject {
     let listener = SystemListener()
     @Published var liveTranscript = ""
     @Published var capturedSpeech = ""
+    @Published var speechIgnoreEnabled: Bool
+    @Published var speechIgnorePhrases: [String]
+    @Published private(set) var ignoredSpeechCount = 0
+    private let speechIgnoreSettings: SpeechIgnoreSettings
+    func saveSpeechIgnore(enabled: Bool, text: String) {
+        speechIgnoreEnabled = enabled
+        speechIgnorePhrases = SpeechIgnore.phrases(from: text)
+        speechIgnoreSettings.save(enabled: enabled, phrases: speechIgnorePhrases)
+    }
     var window: NSWindow?
     private let readAPIKey: () -> String
     private let streamAttempt: ChatStreamAttempt
-    init(readAPIKey: @escaping () -> String = { KeyStore.read() },
+    init(preferences: UserDefaults = .standard, readAPIKey: @escaping () -> String = { KeyStore.read() },
          streamAttempt: @escaping ChatStreamAttempt = { request, receive in
              try await AIService.stream(key: request.key, model: request.model, context: request.context, messages: request.messages, mode: request.mode, style: request.style, onDelta: receive)
          }) {
+        let savedSpeechIgnore = SpeechIgnoreSettings(store: preferences)
+        self.speechIgnoreSettings = savedSpeechIgnore
+        self.speechIgnoreEnabled = savedSpeechIgnore.enabled
+        self.speechIgnorePhrases = savedSpeechIgnore.phrases
         self.readAPIKey = readAPIKey
         self.streamAttempt = streamAttempt
         listener.onText = { [weak self] text in self?.liveTranscript = text }
@@ -56,6 +80,10 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.liveTranscript = ""
             if self.autoSend {
+                if self.speechIgnoreEnabled && SpeechIgnore.matches(text, phrases: self.speechIgnorePhrases) {
+                    self.ignoredSpeechCount += 1
+                    return
+                }
                 self.queuedTurns.append(text)
                 self.drainQueue()
             } else {
@@ -167,7 +195,7 @@ final class AppModel: ObservableObject {
         }
     }
     func cancel() { autoSend = false; operation?.cancel() }
-    func clear() { guard !busy else { return }; messages = []; error = nil; notice = nil; attachment = nil; queuedTurns = []; draft = ""; liveTranscript = ""; capturedSpeech = "" }
+    func clear() { guard !busy else { return }; messages = []; ignoredSpeechCount = 0; pinnedAnswerID = nil; error = nil; notice = nil; attachment = nil; queuedTurns = []; draft = ""; liveTranscript = ""; capturedSpeech = "" }
     func toggleFloating() { floating.toggle(); window?.level = floating ? .floating : .normal }
     func capture(display: CGDirectDisplayID) {
         guard !capturing && !busy else { return }

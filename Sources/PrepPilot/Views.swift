@@ -128,31 +128,56 @@ struct MainView: View {
             }.frame(maxWidth: .infinity, minHeight: 67, alignment: .leading).padding(14).background(.white.opacity(0.035)).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.07)))
         }.buttonStyle(.plain)
     }
-    private var conversation: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 24) {
-                    ForEach(state.messages) { message in
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Image(systemName: message.role == "user" ? "person.crop.circle" : "sparkles")
-                                Text(message.role == "user" ? "YOU" : "PREPPILOT").tracking(1.5)
-                                Spacer()
-                                if message.usedFreeFallback { Text("Free fallback").foregroundStyle(mint) }
-                                if message.failed { Text("Incomplete").foregroundStyle(.orange) }
-                                if !message.text.isEmpty {
-                                    Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(message.text, forType: .string) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless).help("Copy message")
-                                }
-                            }.font(.system(size: 10, weight: .semibold)).foregroundStyle(message.role == "user" ? Color.secondary : mint)
-                            if let data = message.image, let image = NSImage(data: data) { Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 170).clipShape(RoundedRectangle(cornerRadius: 8)) }
-                            if message.text.isEmpty && !message.failed { ProgressView().controlSize(.small) }
-                            else { Text(.init(message.text)).font(.system(size: 14)).lineSpacing(6).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                        }.padding(18).background(message.role == "user" ? .white.opacity(0.035) : .clear).clipShape(RoundedRectangle(cornerRadius: 14))
+    private func messageCard(_ message: ChatMessage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: message.role == "user" ? "person.crop.circle" : "sparkles")
+                Text(message.role == "user" ? "YOU" : "PREPPILOT").tracking(1.5)
+                Spacer()
+                if message.usedFreeFallback { Text("Free fallback").foregroundStyle(mint) }
+                if message.failed { Text("Incomplete").foregroundStyle(.orange) }
+                if !message.text.isEmpty {
+                    if message.role == "assistant" {
+                        Button { state.toggleAnswerPin(message.id) } label: {
+                            Image(systemName: state.pinnedAnswerID == message.id ? "pin.fill" : "pin")
+                        }.help(state.pinnedAnswerID == message.id ? "Unpin and return to latest" : "Pin this answer while new replies continue")
                     }
-                    Color.clear.frame(height: 1).id("bottom")
-                }.padding(.horizontal, 24).padding(.vertical, 12)
-            }.onChange(of: state.messages.last?.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-                .onChange(of: state.messages.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                    Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(message.text, forType: .string) } label: { Image(systemName: "doc.on.doc") }.help("Copy message")
+                }
+            }.buttonStyle(.borderless).font(.system(size: 10, weight: .semibold)).foregroundStyle(message.role == "user" ? Color.secondary : mint)
+            if let data = message.image, let image = NSImage(data: data) { Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 170).clipShape(RoundedRectangle(cornerRadius: 8)) }
+            if message.text.isEmpty && !message.failed { ProgressView().controlSize(.small) }
+            else { Text(.init(message.text)).font(.system(size: 14)).lineSpacing(6).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+        }.padding(18).background(message.role == "user" ? .white.opacity(0.035) : .clear).clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+    private var conversation: some View {
+        Group {
+            if let pinned = state.pinnedAnswer {
+                VStack(spacing: 0) {
+                    HStack {
+                        Label("Pinned answer", systemImage: "pin.fill").foregroundStyle(mint)
+                        Spacer()
+                        Button { state.returnToLatest() } label: {
+                            Label(state.answersAfterPin > 0 ? "\(state.answersAfterPin) new replies · Latest" : "Back to latest", systemImage: "arrow.down")
+                        }.buttonStyle(.borderless)
+                    }.font(.caption).padding(.horizontal, 32).padding(.vertical, 12)
+                    ScrollView { messageCard(pinned).padding(.horizontal, 24).padding(.vertical, 12) }
+                        .id(pinned.id)
+                    Text(state.busy ? "Answering a new question in the background…" : "New questions still go to AI. Replies stay in your conversation.")
+                        .font(.caption).foregroundStyle(.secondary).padding(10)
+                }
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 24) {
+                            ForEach(state.messages) { message in messageCard(message) }
+                            Color.clear.frame(height: 1).id("bottom")
+                        }.padding(.horizontal, 24).padding(.vertical, 12)
+                    }.onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+                        .onChange(of: state.messages.last?.text) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                        .onChange(of: state.messages.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                }
+            }
         }
     }
     private var voicePanel: some View {
@@ -186,6 +211,9 @@ struct MainView: View {
                     .onChange(of: state.pauseSeconds) { _, value in UserDefaults.standard.set(value, forKey: "pauseSeconds") }
             }.font(.system(size: 11))
             if live.listening { Text("Capturing system playback, not your microphone. You can type below while listening continues. Spoken questions send after the selected silence period when Auto-send is on.").font(.system(size: 10)).foregroundStyle(.secondary) }
+            if state.ignoredSpeechCount > 0 {
+                Text("\(state.ignoredSpeechCount) acknowledgement-only turn(s) skipped this session").font(.system(size: 10)).foregroundStyle(.secondary)
+            }
             if !state.queuedTurns.isEmpty {
                 HStack { Text("\(state.queuedTurns.count) captured turn(s) queued"); Spacer(); Button("Review queued text") { state.reviewQueue() }.disabled(state.busy) }.font(.caption)
             }
@@ -195,7 +223,7 @@ struct MainView: View {
     }
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !state.liveTranscript.isEmpty || !state.capturedSpeech.isEmpty {
+            if live.listening || !state.liveTranscript.isEmpty || !state.capturedSpeech.isEmpty {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         Label("Meeting transcript", systemImage: "waveform").font(.caption.bold())
@@ -209,7 +237,7 @@ struct MainView: View {
                             if !state.capturedSpeech.isEmpty { Text(state.capturedSpeech).textSelection(.enabled) }
                             if !state.liveTranscript.isEmpty { Text(state.liveTranscript).foregroundStyle(.secondary).textSelection(.enabled) }
                         }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.frame(maxHeight: 80).font(.caption)
+                    }.frame(height: 60).font(.caption)
                     Text(state.autoSend ? "New spoken questions send automatically. Your typed draft stays separate." : "Captured speech is not sent. Add it to your draft when you choose.").font(.system(size: 10)).foregroundStyle(.secondary)
                 }.padding(10).background(mint.opacity(0.05)).clipShape(RoundedRectangle(cornerRadius: 9))
             }
@@ -252,6 +280,8 @@ struct SettingsView: View {
     @ViewState private var model = ""
     @ViewState private var answerStyle = "Spoken interview answer"
     @ViewState private var autoFreeFallback = true
+    @ViewState private var speechIgnoreEnabled = true
+    @ViewState private var speechIgnoreText = ""
     @ViewState private var context = ""
     @ViewState private var error: String?
     var body: some View {
@@ -279,6 +309,23 @@ struct SettingsView: View {
                 }.padding(8)
             }
             GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("SPEECH IGNORE PHRASES").font(.caption.bold()).foregroundStyle(mint)
+                    Toggle("Skip acknowledgement-only speech before Auto-send", isOn: $speechIgnoreEnabled)
+                    Text("One word or phrase per line. Only turns made entirely of these phrases are skipped, including combinations like ‘hmm, okay, got it’. Complete questions and manually sent messages stay intact. Matching ignores case and punctuation and recognizes common elongated filler sounds; it cannot detect vocal tone.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    TextEditor(text: $speechIgnoreText).font(.body).frame(height: 130).padding(5)
+                        .background(.white.opacity(0.04)).clipShape(RoundedRectangle(cornerRadius: 8))
+                        .accessibilityLabel("Ignored speech phrases, one per line")
+                    HStack {
+                        Button("Restore predefined phrases") { speechIgnoreText = SpeechIgnore.defaults.joined(separator: "\n") }
+                        Spacer()
+                        Text("\(SpeechIgnore.phrases(from: speechIgnoreText).count) phrases").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("Click Save settings to apply. Your list and switch are remembered on this Mac after reopening the app. An empty list skips no words. Skipping happens after transcription, so Deepgram usage still applies.").font(.caption).foregroundStyle(.secondary)
+                }.padding(8)
+            }
+            GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Keys remembered on this Mac", systemImage: "internaldrive")
                     Text("Save once and your keys reload when the app opens. Change a key here, or clear its field and save to remove it. Stored in an unencrypted local file restricted to your macOS account. Keychain is not used.").font(.caption).foregroundStyle(.secondary)
@@ -287,10 +334,10 @@ struct SettingsView: View {
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     Picker("Answer style", selection: $answerStyle) {
-                        Text("Spoken interview answer").tag("Spoken interview answer")
+                        Text("Natural Indian English").tag("Spoken interview answer")
                         Text("Coaching feedback").tag("Coaching feedback")
                     }
-                    Text("Spoken answers are direct, conversational, and easy to say aloud. Add your real background below so answers reflect your experience. Notes mode keeps its summary format.").font(.caption).foregroundStyle(.secondary)
+                    Text("Spoken answers use relaxed, natural Indian English with simple wording and short sentences. No forced accent or made-up experience. Add your real background below so answers reflect your experience. Notes mode keeps its summary format.").font(.caption).foregroundStyle(.secondary)
                 }.padding(8)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -307,14 +354,15 @@ struct SettingsView: View {
             }
             Text("For Teams and Google Meet, selected-window sharing remains the more reliable way to keep PrepPilot outside the shared area. Full-screen sharing can capture PrepPilot even when experimental exclusion is on. Conversations and screenshots stay in memory until you clear the session or quit. Dictation uses your microphone and Apple Speech Recognition, which may process audio on Apple’s servers. Screenshots and typed messages go to AI when you click Send. Meeting transcripts also go to AI automatically while Auto-send is on.").font(.caption).foregroundStyle(.secondary)
             if let error { Text(error).foregroundStyle(.orange).font(.caption) }
-            HStack { Text("PrepPilot · 0.8.0").font(.caption).foregroundStyle(.secondary); Spacer(); Button("Save settings") { save() }.buttonStyle(.borderedProminent).disabled(state.busy) }
-        }.padding(28) }.frame(width: 580, height: 720).background(surface).onAppear { key = KeyStore.read(); model = state.model; context = state.context; deepgramKey = KeyStore.read(account: "deepgram-key"); language = state.language; answerStyle = state.answerStyle; autoFreeFallback = state.autoFreeFallback; error = KeyStore.loadError }
+            HStack { Text("PrepPilot · 0.10.0").font(.caption).foregroundStyle(.secondary); Spacer(); Button("Save settings") { save() }.buttonStyle(.borderedProminent).disabled(state.busy) }
+        }.padding(28) }.frame(width: 580, height: 720).background(surface).onAppear { key = KeyStore.read(); model = state.model; context = state.context; deepgramKey = KeyStore.read(account: "deepgram-key"); language = state.language; answerStyle = state.answerStyle; autoFreeFallback = state.autoFreeFallback; speechIgnoreEnabled = state.speechIgnoreEnabled; speechIgnoreText = state.speechIgnorePhrases.joined(separator: "\n"); error = KeyStore.loadError }
     }
     private func save() {
         let trimmedModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedModel.isEmpty else { error = "Enter a model ID, such as openai/gpt-4o-mini."; return }
         do {
             try KeyStore.saveKeys(openRouter: key.trimmingCharacters(in: .whitespacesAndNewlines), deepgram: deepgramKey.trimmingCharacters(in: .whitespacesAndNewlines))
+            state.saveSpeechIgnore(enabled: speechIgnoreEnabled, text: speechIgnoreText)
             state.autoFreeFallback = autoFreeFallback
             UserDefaults.standard.set(autoFreeFallback, forKey: "autoFreeFallback")
             state.answerStyle = answerStyle

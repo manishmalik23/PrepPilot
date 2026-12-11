@@ -99,3 +99,26 @@ Use selected-window sharing where appropriate, and check the receiver's actual v
 ## License
 
 Copyright (c) 2026 Manish Malik. Released under the [MIT License](LICENSE).
+
+### Reading while listening
+
+Click the pin on an assistant answer to keep it in a separate scrollable reading area. Listening, automatic sending, and AI replies continue in the background. Click the filled pin or **Latest** to return to the bottom of the conversation. The new reply count includes responses still being generated. Pinning does not filter speech or change which transcripts are sent.
+
+The default answer style is labeled **Natural Indian English** in Settings. It requests simple, conversational spoken answers without a forced accent, intentional errors, or invented experience. Add your real background to personalize answers. Model output can vary; review answers before using them.
+
+SPEECH IGNORE PHRASES (0.10.0)
+Settings includes an editable list (one phrase per line), an enable switch, and
+Restore predefined phrases. Click Save settings to persist changes on this Mac.
+No rebuild is needed for later edits. Empty lists remain empty.
+Only entire acknowledgement-only spoken turns are skipped before automatic AI
+sending, including combinations such as “hmm, okay, got it”. Questions like
+“Okay, why Redis?” are sent unchanged. Manual sends and captured speech with
+Auto-send off are preserved. Matching ignores case/punctuation and recognizes
+common elongated filler spellings; it does not detect vocal tone or guarantee
+every transcription variant. Add missed variants to your list.
+Defaults include hmm/mhmm/mm, um/uh/ah/er/erm, acha/achha/accha, haan/han/ji,
+ok/okay/okey, yeah/yep/yup/yes, right/alright/all right, sure/fine/cool, got it,
+gotcha, I see, understood, noted, makes sense, sounds good, fair enough, correct,
+exactly, absolutely, thanks/thank you, and no problem. Remove any phrase you want
+to send on its own. Deepgram transcription still occurs and may be billed; the
+filter prevents a subsequent AI request for skipped turns.

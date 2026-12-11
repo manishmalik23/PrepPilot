@@ -156,4 +156,67 @@ func runFallbackTests() async throws {
     mixed.addSpeechToDraft()
     try check(mixed.draft == "Another typed draft\nFinished spoken question" && mixed.capturedSpeech.isEmpty, "Captured speech can be added explicitly without stopping listening")
 
+    let firstAnswer = mixed.messages.first { $0.role == "assistant" }!
+    let userMessage = mixed.messages.first { $0.role == "user" }!
+    mixed.toggleAnswerPin(userMessage.id)
+    try check(mixed.pinnedAnswerID == nil, "Only assistant answers can be pinned")
+    mixed.toggleAnswerPin(firstAnswer.id)
+    let previousCount = mixed.answersAfterPin
+    mixed.draft = "Keep my typed notes"
+    mixed.listener.onTurn?("What are the tradeoffs of that approach?")
+    for _ in 0..<10_000 { if !mixed.busy { break }; await Task.yield() }
+    try check(mixed.pinnedAnswer?.id == firstAnswer.id && mixed.pinnedAnswer?.text == "Test response", "Pinned answer remains selected while another answer streams")
+    try check(mixedRequests.count == 3 && mixed.answersAfterPin == previousCount + 1 && mixed.draft == "Keep my typed notes", "New spoken questions still reach AI while pinned and preserve typed notes")
+    let latestAnswer = mixed.messages.last!
+    mixed.toggleAnswerPin(latestAnswer.id)
+    try check(mixed.pinnedAnswerID == latestAnswer.id && mixed.answersAfterPin == 0, "Changing the pin selects only one answer")
+    mixed.toggleAnswerPin(latestAnswer.id)
+    try check(mixed.pinnedAnswerID == nil, "Clicking the same pin returns to the live conversation")
+    mixed.toggleAnswerPin(firstAnswer.id)
+    mixed.returnToLatest()
+    try check(mixed.pinnedAnswerID == nil && mixed.messages.count == 6, "Returning to latest retains the full conversation")
+    mixed.toggleAnswerPin(firstAnswer.id)
+    mixed.clear()
+    try check(mixed.pinnedAnswerID == nil && mixed.messages.isEmpty, "Clearing a session also clears its pinned answer")
+
+    let suite = "local.preppilot.speech-tests.\(UUID().uuidString)"
+    let preferences = UserDefaults(suiteName: suite)!
+    defer { preferences.removePersistentDomain(forName: suite) }
+    let saved = SpeechIgnoreSettings(store: preferences)
+    try check(saved.enabled && saved.phrases.contains("got it"), "Fresh installs enable predefined acknowledgement filtering")
+    try check(["HMMMM!", "Mhmmmm", "mmm", "Achha", "acchaaa", "OKKK", "okaaay", "hmm, okay. Got it!", "Thank you, sounds good."].allSatisfy { SpeechIgnore.matches($0, phrases: saved.phrases) }, "Defaults match casing, punctuation, common elongated fillers, and combined acknowledgements")
+    try check(["Okay, why did you choose Redis?", "Hmm what is the complexity?", "Got it wrong, explain again", "Why?", "What?", "Not okay", "okay + 2", "yes but why"].allSatisfy { !SpeechIgnore.matches($0, phrases: saved.phrases) }, "Real questions, meaningful continuations, and expressions remain intact")
+    try check(!SpeechIgnore.matches("got", phrases: ["got it"]) && !SpeechIgnore.matches("it", phrases: ["got it"]), "Multiword phrases never suppress partial or substring matches")
+    var speechRequests: [String] = []
+    let filtered = AppModel(preferences: preferences, readAPIKey: { "fake-test-key" }, streamAttempt: { request, receive in
+        speechRequests.append(request.messages.last!.text)
+        receive("Mock response")
+    })
+    filtered.autoSend = true
+    filtered.model = "openrouter/free"
+    filtered.draft = "Private typed notes"
+    filtered.listener.onTurn?("Hmmm, okay, got it.")
+    try check(filtered.messages.isEmpty && filtered.queuedTurns.isEmpty && filtered.ignoredSpeechCount == 1 && filtered.draft == "Private typed notes", "Ignored speech never creates a chat, queue entry, or AI request and preserves the draft")
+    filtered.listener.onTurn?("Okay, why Redis?")
+    for _ in 0..<10_000 { if !filtered.busy { break }; await Task.yield() }
+    try check(speechRequests == ["Okay, why Redis?"], "Meaningful spoken questions reach AI unchanged")
+    filtered.draft = "okay"
+    filtered.send()
+    for _ in 0..<10_000 { if !filtered.busy { break }; await Task.yield() }
+    try check(speechRequests.last == "okay" && speechRequests.count == 2, "Manual sends bypass the speech ignore list")
+    filtered.autoSend = false
+    filtered.listener.onTurn?("hmm")
+    try check(filtered.capturedSpeech == "hmm", "Auto-send off preserves even acknowledgement-only transcripts for review")
+    filtered.saveSpeechIgnore(enabled: true, text: "copy that\nCustom Phrase\ncustom phrase\n\n")
+    let reopened = AppModel(preferences: UserDefaults(suiteName: suite)!, readAPIKey: { "fake-test-key" }, streamAttempt: { _, _ in })
+    try check(reopened.speechIgnoreEnabled && reopened.speechIgnorePhrases == ["copy that", "Custom Phrase"], "Edited phrases persist across model reloads and deduplicate safely")
+    try check(SpeechIgnore.matches("COPY THAT, custom phrase!", phrases: reopened.speechIgnorePhrases) && !SpeechIgnore.matches("okay", phrases: reopened.speechIgnorePhrases), "Custom phrases apply immediately and removed defaults stop matching")
+    filtered.autoSend = true
+    filtered.saveSpeechIgnore(enabled: false, text: "okay")
+    filtered.listener.onTurn?("okay")
+    for _ in 0..<10_000 { if !filtered.busy { break }; await Task.yield() }
+    try check(speechRequests.count == 3 && !SpeechIgnoreSettings(store: preferences).enabled, "Disabling the filter allows acknowledgement sends and persists the switch")
+    filtered.saveSpeechIgnore(enabled: true, text: "")
+    try check(SpeechIgnoreSettings(store: preferences).phrases.isEmpty && !SpeechIgnore.matches("okay", phrases: []), "An intentionally empty saved list stays empty instead of restoring defaults")
+
 }
